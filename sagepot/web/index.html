@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAGE-Pot Live</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#ffffff; --ink:#1f2328; --muted:#5b616b; --faint:#8a9099; --line:#dfe2e7;
+  --sage:#2a78d6; --sage-bg:#eaf2fc; --base:#eb6834; --base-bg:#fdefe8;
+  --good:#0b7a3b; --good-bg:#e5f4ea; --bad:#c62828; --bad-bg:#fdeaea; --warn:#a35f00; --warn-bg:#fff4e0;
+  --a-allow:#6b7280; --a-jitter:#475569; --a-modify:#2a78d6; --a-inject:#6250d6; --a-delay:#c98500;
+  --a-block:#e34948; --a-restore:#16926a;
+  --water:#86b6ef; --water-deep:#2a78d6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;position:sticky;top:0;z-index:5}
+header h1{font-size:19px;margin:0 8px 0 0;white-space:nowrap}
+header h1 span{color:var(--sage)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label.ctl{display:flex;flex-direction:column;font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);min-width:150px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+button.primary{background:var(--sage);color:#fff}
+button.primary:disabled{background:#9db8dc;cursor:not-allowed}
+button.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+button:focus-visible,select:focus-visible{outline:3px solid #9ec5f4;outline-offset:1px}
+.status{margin-left:auto;font-size:13px;color:var(--muted)}
+.intro{padding:10px 20px 0;color:var(--muted);font-size:13.5px}
+main{padding:14px 20px 30px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1250px){main{grid-template-columns:1fr}}
+.col{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.colhead{padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.colhead .dot{width:12px;height:12px;border-radius:50%}
+.colhead h2{font-size:16px;margin:0}
+.colhead .sub{font-size:12px;color:var(--muted)}
+.pill{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.pill.on{background:var(--good-bg);color:var(--good)} .pill.off{background:#eef0f3;color:var(--muted)}
+.banner{margin:12px 16px 0;padding:10px 14px;border-radius:9px;font-weight:600;font-size:14.5px;display:flex;gap:10px;align-items:center;min-height:44px}
+.banner.idle{background:#f2f3f5;color:var(--muted)}
+.banner.run{background:var(--sage-bg);color:#174f93}
+.banner.good{background:var(--good-bg);color:var(--good)}
+.banner.bad{background:var(--bad-bg);color:var(--bad)}
+.banner.warn{background:var(--warn-bg);color:var(--warn)}
+.banner .ico{font-size:18px;width:22px;text-align:center}
+section.blk{padding:12px 16px 0}
+.blk h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 7px;font-weight:700}
+.plan{display:flex;flex-wrap:wrap;gap:6px}
+.step{font-size:12px;border:1px solid var(--line);border-radius:7px;padding:4px 8px;display:flex;gap:5px;align-items:center;background:#fafbfc;color:var(--muted)}
+.step .st{font-weight:800;width:12px;text-align:center}
+.step.done{border-color:#b7dfc4;background:var(--good-bg);color:#14532d}
+.step.failed{border-color:#f3c2c2;background:var(--bad-bg);color:#7f1d1d}
+.step.aborted{border-style:dashed}
+.step.active{border-color:var(--sage);background:var(--sage-bg);color:#174f93;box-shadow:0 0 0 2px #cfe1f8}
+.step .hard{font-size:10px;font-weight:700;color:var(--warn)}
+.chain{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+.tac{height:46px;border-radius:6px;background:#eef0f3;color:var(--faint);font-size:9.5px;line-height:1.1;padding:4px 3px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;overflow:hidden}
+.tac b{font-size:12px}
+.tac.hit{background:#cfe1f8;color:#174f93}
+.tac.cur{background:var(--sage);color:#fff}
+.grid3{display:grid;grid-template-columns:185px 1fr;gap:12px;padding:12px 16px 0;align-items:stretch}
+.panel.mindp{grid-column:1/-1}
+.mindgrid{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:18px;align-items:start}
+@media (max-width:760px){.mindgrid{grid-template-columns:1fr}}
+@media (max-width:760px){.grid3{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}
+.panel h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 4px;font-weight:700}
+svg text{font-family:inherit}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin-top:2px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:4px}
+.meter{margin:6px 0 22px}
+.meter .lab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.meter .lab b{color:var(--ink)}
+.bar{position:relative;height:14px;background:#eef0f3;border-radius:7px;overflow:visible;margin-top:3px}
+.bar .fill{height:100%;border-radius:7px;transition:width .3s}
+.bar .tick{position:absolute;top:-4px;width:2px;height:22px;background:var(--ink)}
+.bar .ticklab{position:absolute;top:17px;font-size:10.5px;color:var(--ink);transform:translateX(-50%);white-space:nowrap}
+.cues{font-size:12px;color:var(--ink);margin:0;padding-left:16px}
+.cues li{margin:1px 0}
+.muted{color:var(--muted)}
+table.log{width:100%;border-collapse:collapse;font-size:12.5px}
+table.log th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;font-weight:700;padding:4px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+table.log td{padding:4px 6px;border-bottom:1px solid #f0f1f3;vertical-align:top}
+table.log tr.new td{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:#fff7cc}to{background:transparent}}
+.logwrap{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:9px;margin:12px 16px 0}
+.chip{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:5px;padding:1px 7px}
+.tchip{display:inline-block;font-size:11px;font-weight:600;border-radius:5px;padding:1px 6px;background:#eef0f3;color:var(--ink);white-space:nowrap}
+.res-ok{color:var(--muted)} .res-fake{color:var(--sage);font-weight:700} .res-err{color:var(--bad);font-weight:700}
+.mix{display:flex;height:16px;border-radius:5px;overflow:hidden;margin:4px 0 2px;background:#eef0f3}
+.mix div{height:100%}
+.foot{padding:12px 16px 14px;margin-top:auto}
+.hist{font-size:12px;color:var(--muted);margin-top:6px}
+.bench{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bench h2{font-size:16px;margin:0 0 4px}
+.benchgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-top:10px}
+@media (max-width:1100px){.benchgrid{grid-template-columns:1fr}}
+.hb{display:grid;grid-template-columns:170px 1fr 52px;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+.hb .track{height:20px;background:#eef0f3;border-radius:5px;overflow:hidden}
+.hb .track div{height:100%;border-radius:5px;transition:width .5s}
+.hb .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+table.pp{border-collapse:collapse;font-size:12.5px;width:100%}
+table.pp th,table.pp td{padding:5px 6px;border-bottom:1px solid #f0f1f3;text-align:right}
+table.pp th:first-child,table.pp td:first-child{text-align:left}
+table.pp th{font-size:10.5px;text-transform:uppercase;color:var(--muted)}
+.keybox{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);align-items:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>SAGE-Pot <span>Live</span></h1>
+  <div class="controls">
+    <label class="ctl">Demo preset<select id="preset">
+      <option value="">— choose —</option>
+      <option value="ukraine2022|opportunistic">1 · Unseen attack: SAGE-Pot fools it, base paper doesn't</option>
+      <option value="triton2017|scripted">2 · Safety-system (Triton) attack</option>
+      <option value="ukraine2022|apt">3 · Careful APT attacker (honest limits)</option>
+      <option value="frostygoop2024|opportunistic">4 · FrostyGoop-style set-point attack</option>
+    </select></label>
+    <label class="ctl">Attack campaign<select id="campaign"></select></label>
+    <label class="ctl">Attacker type<select id="profile">
+      <option value="apt">APT operator — careful, checks everything</option>
+      <option value="opportunistic">Opportunistic — checks identity &amp; timing</option>
+      <option value="scripted">Scripted tool — fast, checks errors only</option>
+    </select></label>
+    <label class="ctl">Speed<select id="speed">
+      <option value="5">5× faster</option><option value="10" selected>10× faster</option>
+      <option value="20">20× faster</option><option value="1">Real time</option>
+    </select></label>
+    <button class="primary" id="go">▶ Launch attack</button>
+    <button class="ghost" id="stop">■ Stop</button>
+  </div>
+  <div class="status" id="status">connecting…</div>
+</header>
+<div class="intro">The <b>same attacker</b> (same campaign, same personality, same random seed) attacks both honeypots at the same time over real Modbus/TCP.
+Left: the base paper's learning honeypot. Right: SAGE-Pot. Watch whether the attacker gets fooled, gets stuck, or realises it is a decoy.</div>
+<main id="main">
+  <div class="col" id="col-base"></div>
+  <div class="col" id="col-sage"></div>
+  <div class="keybox" id="keybox"></div>
+  <div class="bench" id="bench">
+    <h2>Big picture: many attacks at once</h2>
+    <div class="muted">One live attack is a story; this is the statistics. Runs 360 attacks per honeypot in the simulator
+      (all 5 campaigns × 3 attacker types, learned policies frozen) in about 15 seconds.</div>
+    <div style="margin-top:10px"><button class="ghost" id="benchbtn">Run benchmark</button> <span id="benchstat" class="muted"></span></div>
+    <div class="benchgrid" id="benchgrid"></div>
+  </div>
+</main>
+<script>
+"use strict";
+const ACTION_COLOR = {Allow:"var(--a-allow)",Jitter:"var(--a-jitter)",Modify:"var(--a-modify)",Inject:"var(--a-inject)",
+  Delay:"var(--a-delay)",Block:"var(--a-block)",Restore:"var(--a-restore)"};
+const ACTION_HELP = {Allow:"answer honestly",Jitter:"answer honestly, natural timing",Modify:"pretend the change worked",
+  Inject:"show bait",Delay:"answer slowly",Block:"return an error",Restore:"undo fakes"};
+const SHORT_TAC = ["Initial Access","Execution","Persistence","Privilege Esc.","Evasion","Discovery","Lateral Mov.",
+  "Collection","Command & Ctrl","Inhibit Response","Impair Control","Impact"];
+const COLS = {base:{color:"var(--base)",bg:"var(--base-bg)"}, sage:{color:"var(--sage)",bg:"var(--sage-bg)"}};
+let META=null, lastVersion=-1, lastN={base:0,sage:0};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function api(path, body){
+  const r = await fetch(path, body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  return r.json();
+}
+
+function buildColumn(hp){
+  const c = COLS[hp.key];
+  $("col-"+hp.key).innerHTML = `
+    <div class="colhead" style="border-top:4px solid ${c.color}">
+      <span class="dot" style="background:${c.color}"></span>
+      <div><h2>${esc(hp.label)}</h2><div class="sub">Modbus/TCP port ${hp.port}</div></div>
+      <span style="margin-left:auto" class="pill ${hp.guard?'on':'off'}" title="Shadow twin, consistent identity, realistic PLC timing">
+        Consistency guard ${hp.guard?'ON':'OFF'}</span>
+    </div>
+    <div class="banner idle" id="${hp.key}-banner"><span class="ico">○</span><span>Waiting for an attacker…</span></div>
+    <section class="blk"><h3>Attacker's plan (what it is trying to do)</h3><div class="plan" id="${hp.key}-plan"><span class="muted">—</span></div></section>
+    <section class="blk"><h3>Kill chain seen by the honeypot (MITRE ATT&amp;CK for ICS)</h3><div class="chain" id="${hp.key}-chain"></div></section>
+    <div class="grid3">
+      <div class="panel"><h3>Tank</h3><div id="${hp.key}-tank"></div></div>
+      <div class="panel"><h3>What the attacker reads</h3><div id="${hp.key}-chart"></div>
+        <div class="legend"><span><i style="border-color:${c.color}"></i>level reading</span>
+        <span><i style="border-color:var(--ink);border-top-style:dotted"></i>level implied by pressure</span>
+        <span><i style="border-color:#b8bcc4;border-top-style:dashed"></i>real tank</span></div></div>
+      <div class="panel mindp"><h3>Inside the attacker's head</h3><div id="${hp.key}-mind"><span class="muted">Only visible for attacks launched from this page.</span></div></div>
+    </div>
+    <div class="logwrap"><table class="log"><thead><tr><th>#</th><th>Stage</th><th>Attacker command</th><th>Honeypot reply</th><th>Result</th><th>ms</th></tr></thead>
+      <tbody id="${hp.key}-log"><tr><td colspan="6" class="muted">No traffic yet.</td></tr></tbody></table></div>
+    <div class="foot"><h3 style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0">Replies chosen this session</h3>
+      <div class="mix" id="${hp.key}-mix"></div><div class="legend" id="${hp.key}-mixleg"></div>
+      <div class="hist" id="${hp.key}-hist"></div></div>`;
+  $(hp.key+"-chain").innerHTML = SHORT_TAC.map((t,i)=>`<div class="tac" id="${hp.key}-tac${i+1}" title="${esc(META.tactics[i])}"><b>${i+1}</b>${t}</div>`).join("");
+}
+
+function banner(key, hp){
+  const s = hp.session, a = s && s.attacker, b = $(key+"-banner");
+  let cls="idle", ico="○", txt="Waiting for an attacker…";
+  if (s){
+    if (a){
+      const st = a.stages[a.stage_idx] || {};
+      if (!a.exit){ cls="run"; ico="●"; txt=`Attack in progress — step ${a.stage_idx+1}/${a.n_stages}: ${st.name} (${a.requests} commands)`; }
+      else if (a.exit==="detected"){ cls="bad"; ico="✗"; txt=`DETECTED — the attacker realised this is a honeypot and left after ${a.requests} commands (${a.completed}/${a.n_stages} steps done).`; }
+      else if (a.exit==="completed" && a.completed===a.n_stages){ cls="good"; ico="✓";
+        txt=`Fooled — every step of the attacker's plan appeared to succeed (${a.completed}/${a.n_stages} steps, ${a.requests} commands). It never suspected a decoy.`; }
+      else if (a.exit==="completed"){ cls="warn"; ico="!";
+        txt=`Attacker reached the end of its plan, but ${a.n_stages-a.completed} step(s) failed (${a.completed}/${a.n_stages} succeeded) — less of its playbook revealed.`; }
+      else if (a.exit==="stalled"){ cls="warn"; ico="!"; txt=`Attacker got stuck and gave up (${a.completed}/${a.n_stages} steps). Less intelligence collected.`; }
+      else if (a.exit==="bored"){ cls="warn"; ico="!"; txt=`Attacker lost interest and left (${a.completed}/${a.n_stages} steps).`; }
+      else { cls="idle"; ico="■"; txt=`Attack ${a.exit}.`; }
+    } else {
+      cls = s.closed ? "idle" : "run"; ico = s.closed ? "■" : "●";
+      txt = (s.closed ? "External session ended" : "External attacker connected") + ` — ${s.n_events} commands from ${s.peer}`;
+    }
+  }
+  b.className = "banner "+cls; b.innerHTML = `<span class="ico">${ico}</span><span>${esc(txt)}</span>`;
+}
+
+function plan(key, a){
+  const el = $(key+"-plan");
+  if (!a){ el.innerHTML = '<span class="muted">Unknown for external attackers.</span>'; return; }
+  const sym = {done:"✓",failed:"✗",active:"●",pending:"○",aborted:"–"};
+  el.innerHTML = a.stages.map((s,i)=>`<span class="step ${s.status}" title="${esc(s.tactic_name)} · ${esc(s.technique)}${s.hard?' · blocked on a real hardened PLC':''}">
+    <span class="st">${sym[s.status]||"○"}</span>${i+1}. ${esc(s.name)}${s.hard?' <span class="hard">HARD</span>':''}</span>`).join("");
+}
+
+function chain(key, s){
+  for (let i=1;i<=12;i++){
+    const el=$(key+"-tac"+i); el.className="tac";
+    if (s && s.tactics.includes(i)) el.classList.add("hit");
+  }
+  if (s && s.events.length){ const cur=s.events[s.events.length-1].tactic; $(key+"-tac"+cur).classList.add("cur"); }
+}
+
+function tank(key, s){
+  const p = s ? s.plant : null, c = COLS[key].color;
+  const H=500, top=14, h=200, x0=50, w=64;
+  const y = lv => top + h - Math.max(0,Math.min(H,lv))/H*h;
+  const seen = p ? p.seen_level : 0, real = p ? p.real_level : 0;
+  const pumpOn = p && p.pump, valveOn = p && p.valve;
+  let svg = `<svg viewBox="0 0 165 268" width="100%" role="img" aria-label="tank">
+    <rect x="${x0}" y="${top}" width="${w}" height="${h}" fill="#fff" stroke="#1f2328" stroke-width="1.5"/>`;
+  if (p) svg += `<rect x="${x0+1}" y="${y(seen)}" width="${w-2}" height="${top+h-y(seen)-1}" fill="${c}" opacity=".55" style="transition:all .4s"/>`;
+  svg += `<line x1="${x0-4}" x2="${x0+w+4}" y1="${y(450)}" y2="${y(450)}" stroke="var(--bad)" stroke-dasharray="3 2"/>
+    <text x="${x0+w+5}" y="${y(450)+4}" font-size="11" fill="var(--bad)">SIS</text>`;
+  if (p){
+    svg += `<line x1="${x0-6}" x2="${x0+w+6}" y1="${y(real)}" y2="${y(real)}" stroke="#1f2328" stroke-width="1.5" stroke-dasharray="1 2"/>
+      <text x="${x0+w+5}" y="${Math.max(y(real)+4, y(450)+16)}" font-size="11" fill="#1f2328">real</text>
+      <text x="${x0+w/2}" y="${Math.min(top+h-6, Math.max(top+16, y(seen)+16))}" font-size="14" font-weight="700" text-anchor="middle" fill="#1f2328">${Math.round(seen)} cm</text>`;
+  }
+  svg += `<line x1="6" x2="${x0}" y1="${top+40}" y2="${top+40}" stroke="#1f2328" stroke-width="1.5"/>
+    <circle cx="22" cy="${top+40}" r="14" fill="${pumpOn?c:'#cfd3d9'}" style="transition:fill .3s"/>
+    <text x="22" y="${top+43.5}" font-size="8.5" text-anchor="middle" fill="#fff" font-weight="700">PUMP</text>
+    <text x="22" y="${top+68}" font-size="11" text-anchor="middle" fill="var(--ink)" font-weight="700">${pumpOn?'ON':'off'}</text>
+    <line x1="${x0+w}" x2="162" y1="${top+h-10}" y2="${top+h-10}" stroke="#1f2328" stroke-width="1.5"/>
+    <path d="M${x0+w+16} ${top+h-18} l14 16 v-16 l-14 16z" fill="${valveOn?'#1f2328':'var(--bad)'}"/>
+    <text x="${x0+w+23}" y="${top+h+12}" font-size="11" text-anchor="middle" fill="var(--ink)">valve ${valveOn?'open':'SHUT'}</text>
+    <text x="4" y="${top+h+32}" font-size="12" fill="var(--ink)">Safety system: <tspan font-weight="700" fill="${p&&!p.sis?'var(--bad)':'var(--good)'}">${p?(p.sis?'ON':'OFF'):'—'}</tspan></text>`;
+  if (p && p.shadow) svg += `<rect x="2" y="${top+h+38}" width="160" height="20" rx="4" fill="var(--sage)"/>
+      <text x="82" y="${top+h+52}" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">SHADOW TWIN ACTIVE</text>`;
+  svg += `</svg><div style="font-size:11px;color:var(--muted)">Shaded = what the attacker sees · dotted line = reality</div>`;
+  $(key+"-tank").innerHTML = svg;
+}
+
+function chart(key, s){
+  const W=400, Hh=200, L=38, R=8, T=12, B=28, c=COLS[key].color;
+  const pts = s ? s.series : [];
+  let svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="level chart">`;
+  const ymin=0, ymax=500;
+  const t0 = pts.length ? pts[0][0] : 0, t1 = pts.length ? Math.max(pts[pts.length-1][0], t0+30) : 60;
+  const X = t => L + (t - t0)/(t1 - t0)*(W-L-R), Y = v => T + (1-(v-ymin)/(ymax-ymin))*(Hh-T-B);
+  for (const g of [0,100,200,300,400,500]){
+    svg += `<line x1="${L}" x2="${W-R}" y1="${Y(g)}" y2="${Y(g)}" stroke="#eef0f3"/><text x="${L-5}" y="${Y(g)+4}" font-size="11" text-anchor="end" fill="var(--muted)">${g}</text>`;
+  }
+  svg += `<line x1="${L}" x2="${W-R}" y1="${Y(450)}" y2="${Y(450)}" stroke="var(--bad)" stroke-dasharray="3 3" opacity=".7"/>
+    <text x="${W-R}" y="${Y(450)-4}" font-size="11" text-anchor="end" fill="var(--bad)">safety system trips at 450 cm</text>
+    <text x="${L}" y="${Hh-6}" font-size="11" fill="var(--muted)">plant time →</text>
+    <text x="11" y="${T+90}" font-size="11" fill="var(--muted)" transform="rotate(-90 11 ${T+90})">tank level (cm)</text>`;
+  if (pts.length){
+    const line = (i, col, dash, wdt) => `<polyline fill="none" stroke="${col}" stroke-width="${wdt}" ${dash?`stroke-dasharray="${dash}"`:""} stroke-linejoin="round" points="${pts.map(p=>X(p[0]).toFixed(1)+","+Y(p[i]).toFixed(1)).join(" ")}"/>`;
+    svg += line(3, "#b8bcc4", "5 3", 1.4) + line(2, "#1f2328", "1.5 2.5", 1.6) + line(1, c, "", 2.2);
+    const last = pts[pts.length-1];
+    svg += `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="4" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
+  } else {
+    svg += `<text x="${W/2}" y="${Hh/2}" text-anchor="middle" font-size="13" fill="var(--faint)">Appears when the attacker reads the sensors</text>`;
+  }
+  $(key+"-chart").innerHTML = svg + "</svg>";
+}
+
+function mind(key, a){
+  const el=$(key+"-mind");
+  if (!a){ el.innerHTML = '<span class="muted" style="font-size:12px">Only visible for attacks launched from this page.</span>'; return; }
+  const sPct = Math.min(100, a.S/1.0*100), th = Math.min(100, a.theta*100), iPct = Math.min(100, a.I*100);
+  const sCol = a.S >= a.theta ? "var(--bad)" : (a.S > a.theta*0.6 ? "var(--a-delay)" : "var(--good)");
+  const cues = Object.entries(a.cues||{}).slice(0,4);
+  el.innerHTML = `<div class="mindgrid"><div>
+    <div class="meter"><div class="lab"><span>Suspicion — leaves when it crosses the line</span><b>${a.S.toFixed(2)}</b></div>
+      <div class="bar"><div class="fill" style="width:${sPct}%;background:${sCol}"></div>
+      <div class="tick" style="left:${th}%"></div><div class="ticklab" style="left:${th}%">${a.theta.toFixed(2)}</div></div></div></div>
+    <div><div class="meter"><div class="lab"><span>Interest — gets bored below 0.1</span><b>${a.I.toFixed(2)}</b></div>
+      <div class="bar"><div class="fill" style="width:${iPct}%;background:#8a9099"></div>
+      <div class="tick" style="left:10%"></div></div></div></div>
+    <div><div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em">What raised suspicion</div>
+    ${cues.length ? `<ul class="cues">${cues.map(([k,v])=>`<li>${esc(k)} <span class="muted">+${v.toFixed(2)}</span></li>`).join("")}</ul>`
+                  : '<div class="muted" style="font-size:12px">Nothing yet — looks like a real PLC.</div>'}</div></div>`;
+}
+
+function logTable(key, s){
+  const tb=$(key+"-log");
+  if (!s || !s.events.length){ tb.innerHTML='<tr><td colspan="6" class="muted">No traffic yet.</td></tr>'; lastN[key]=0; return; }
+  const evs = s.events.slice(-40).reverse();
+  const maxN = evs[0].n;
+  tb.innerHTML = evs.map(e=>{
+    const res = e.reply==="faked success" ? '<span class="res-fake">faked success</span>'
+              : (e.reply==="error reply"||e.reply==="refused"||e.reply==="no reply") ? `<span class="res-err">${esc(e.reply)}</span>`
+              : '<span class="res-ok">ok</span>';
+    return `<tr class="${e.n>lastN[key]?'new':''}"><td class="muted">${e.n}</td>
+      <td><span class="tchip" title="${esc(e.technique)} ${esc(e.technique_name)}">${e.tactic} ${esc(SHORT_TAC[e.tactic-1])}</span></td>
+      <td>${esc(e.command)}${e.retry?' <span class="muted">(retry)</span>':''}</td>
+      <td><span class="chip" style="background:${ACTION_COLOR[e.action]}" title="${esc(ACTION_HELP[e.action])}">${esc(e.action)}</span></td>
+      <td>${res}</td><td class="muted" style="text-align:right">${e.latency_ms}</td></tr>`;}).join("");
+  lastN[key]=maxN;
+}
+
+function mix(key, s, hist){
+  const acts = s ? s.actions : {}, tot = Object.values(acts).reduce((a,b)=>a+b,0);
+  $(key+"-mix").innerHTML = tot ? META.actions.filter(a=>acts[a]).map(a=>`<div title="${a}: ${acts[a]}" style="width:${acts[a]/tot*100}%;background:${ACTION_COLOR[a]}"></div>`).join("") : "";
+  $(key+"-mixleg").innerHTML = META.actions.filter(a=>acts[a]).map(a=>`<span><span class="chip" style="background:${ACTION_COLOR[a]}">${a}</span> ${acts[a]}</span>`).join("");
+  const done = (hist||[]).filter(h=>h.outcome && h.outcome!=="closed");
+  if (done.length){
+    const det = done.filter(h=>h.outcome==="detected").length;
+    $(key+"-hist").innerHTML = `Previous attacks this run: <b>${done.length}</b> (detected <b>${det}</b>) — newest first: ` +
+      done.slice(0,8).map(h=>h.outcome==="detected"?"✗ detected":(h.outcome==="completed"&&h.completion===h.stages?"✓ fooled":"! stuck")).join(" · ");
+  }
+}
+
+function keybox(){
+  $("keybox").innerHTML = "<b style='color:var(--ink)'>Honeypot replies:</b> " + META.actions.map(a=>
+    `<span><span class="chip" style="background:${ACTION_COLOR[a]}">${a}</span> ${ACTION_HELP[a]}</span>`).join("") +
+    " &nbsp;·&nbsp; <b style='color:var(--ink)'>HARD</b> = a step a real, protected PLC would refuse";
+}
+
+function bench(b){
+  const g=$("benchgrid"), st=$("benchstat"), btn=$("benchbtn");
+  if (!b){ return; }
+  if (b.running){ st.textContent="running 1,440 simulated attacks…"; btn.disabled=true; return; }
+  btn.disabled=false; st.textContent=`done — ${b.rows[0]?b.rows[0].n:0} attacks per honeypot`;
+  const col = r => r.config==="SAGE" ? "var(--sage)" : (r.config.startsWith("QL") ? "var(--base)" : "#b8bcc4");
+  const bars = (title, key, note) => `<div><h3 style="font-size:12px;text-transform:uppercase;color:var(--muted);margin:0 0 4px">${title}</h3>
+     <div class="muted" style="font-size:12px;margin-bottom:4px">${note}</div>` +
+    b.rows.map(r=>`<div class="hb"><span>${esc(r.label)}</span><div class="track"><div style="width:${r[key]*100}%;background:${col(r)}"></div></div>
+      <span class="v">${(r[key]*100).toFixed(1)}%</span></div>`).join("") + "</div>";
+  const profs = ["scripted","opportunistic","apt"], pn={scripted:"Scripted",opportunistic:"Opportun.",apt:"APT"};
+  const table = `<div><h3 style="font-size:12px;text-transform:uppercase;color:var(--muted);margin:0 0 4px">Detected, by attacker type</h3>
+    <div class="muted" style="font-size:12px;margin-bottom:4px">Careful attackers are where designs differ</div>
+    <table class="pp"><tr><th>Honeypot</th>${profs.map(p=>`<th>${pn[p]}</th>`).join("")}</tr>` +
+    b.rows.map(r=>`<tr><td>${esc(r.label)}</td>${profs.map(p=>`<td>${(r.profiles[p].detected*100).toFixed(0)}%</td>`).join("")}</tr>`).join("") + "</table></div>";
+  g.innerHTML = bars("Attack steps completed", "completion", "Higher = attacker reveals more of its plan") +
+                bars("Sessions detected", "detected", "Lower = decoy stays believable") + table;
+}
+
+function render(st){
+  const running = st.running;
+  $("go").disabled = running;
+  $("status").textContent = running ? `attack running · ${st.attack.campaign} · ${st.attack.profile} · seed ${st.attack.seed}` :
+    (st.attack ? `last attack: ${st.attack.campaign} · ${st.attack.profile}` : "ready");
+  for (const hp of st.honeypots){
+    if (!$(hp.key+"-banner")) buildColumn(hp);
+    const s = hp.session, a = s && s.attacker;
+    banner(hp.key, hp); plan(hp.key, a); chain(hp.key, s); tank(hp.key, s); chart(hp.key, s);
+    mind(hp.key, a); logTable(hp.key, s); mix(hp.key, s, hp.history);
+  }
+  bench(st.benchmark);
+}
+
+async function poll(){
+  try{
+    const st = await api("/api/state");
+    if (st.version !== lastVersion){ lastVersion = st.version; render(st); }
+  }catch(e){ $("status").textContent = "lost connection to the dashboard server"; }
+  setTimeout(poll, 350);
+}
+
+async function init(){
+  META = await api("/api/meta");
+  $("campaign").innerHTML = META.campaigns.map(c=>`<option value="${c.id}">${c.id}${c.unseen?" — never seen in training":""}</option>`).join("");
+  $("campaign").value = "ukraine2022";
+  $("profile").value = "opportunistic";
+  $("preset").onchange = () => { const v=$("preset").value; if(!v) return; const [c,p]=v.split("|"); $("campaign").value=c; $("profile").value=p; };
+  keybox();
+  $("go").onclick = async () => {
+    const r = await api("/api/attack", {campaign:$("campaign").value, profile:$("profile").value, speed:+$("speed").value});
+    if (!r.ok) alert(r.error);
+  };
+  $("stop").onclick = () => api("/api/stop", {});
+  $("benchbtn").onclick = () => api("/api/benchmark", {});
+  poll();
+}
+init();
+</script>
+</body>
+</html>
